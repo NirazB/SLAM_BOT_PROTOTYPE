@@ -1,0 +1,200 @@
+<?xml version="1.0"?>
+<!--
+  slam_bot.urdf  (fixed)
+  ─────────────────────────────────────────────────────────
+  KEY FIX: base_link origin is at ground level (z=0).
+  All geometry is offset UPWARD from there, so wheels
+  sit on the ground plane and neither clips below it.
+
+  TF tree:
+    odom  →  base_link          (from ESP32 via tf_relay)
+    base_link  →  wheel_right   (continuous, -Y side)
+    base_link  →  wheel_left    (continuous, +Y side)
+    base_link  →  laser         (fixed, front-top)d_left
+    base_link  →  caster_wheel  (fixed, front-bottom)
+
+  Dimensions (from motor.h):
+    WHEEL_RADIUS_M = 0.024 m
+    WHEEL_BASE_M   = 0.115 m  → each wheel at ±0.0575 m in Y
+-->
+
+<robot name="slam_bot">
+
+  <!-- ═══════════════════════════════════════
+       BASE LINK
+       Origin = ground level directly below
+       the wheel axle centre.
+       Chassis box is offset UP by wheel_radius
+       so it sits on top of the wheels.
+       ═══════════════════════════════════════ -->
+  <link name="base_link">
+    <visual>
+      <!-- lift chassis above ground by wheel radius (0.024) + half chassis height (0.02) = 0.044 -->
+      <origin xyz="0.0 0.0 0.04" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.10 0.04"/>
+      </geometry>
+      <material name="dark_grey">
+        <color rgba="0.2 0.2 0.2 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.044" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.10 0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.2"/>
+      <origin xyz="0.0 0.0 0.044"/>
+      <inertia ixx="0.000183" ixy="0.0" ixz="0.0"
+               iyy="0.000267" iyz="0.0"
+               izz="0.000417"/>
+    </inertial>
+  </link>
+
+  <!-- ═══════════════════════════════════════
+       RIGHT WHEEL  (-Y side)
+       Joint origin: wheel axle height = WHEEL_RADIUS = 0.024 m
+       ═══════════════════════════════════════ -->
+  <link name="wheel_right">
+    <visual>
+      <!-- cylinder rotated 90° around X so it rolls in X direction -->
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.024" length="0.02"/>
+      </geometry>
+      <material name="black">
+        <color rgba="0.05 0.05 0.05 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.024" length="0.02"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.03"/>
+      <inertia ixx="0.0000043" ixy="0.0" ixz="0.0"
+               iyy="0.0000043" iyz="0.0"
+               izz="0.0000086"/>
+    </inertial>
+  </link>
+
+  <joint name="joint_wheel_right" type="continuous">
+    <parent link="base_link"/>
+    <child  link="wheel_right"/>
+    <!--
+      x=0     : axle at chassis centre lengthwise
+      y=-0.0625 : right side  (WHEEL_BASE_M/2 = 0.125/2)
+      z=0.024 : wheel centre at ground + wheel_radius
+    -->
+    <origin xyz="-0.045 -0.0625 0.024" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- ═══════════════════════════════════════
+       LEFT WHEEL  (+Y side)
+       ═══════════════════════════════════════ -->
+  <link name="wheel_left">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.024" length="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <geometry>
+        <cylinder radius="0.024" length="0.02"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.03"/>
+      <inertia ixx="0.0000043" ixy="0.0" ixz="0.0"
+               iyy="0.0000043" iyz="0.0"
+               izz="0.0000086"/>
+    </inertial>
+  </link>
+
+  <joint name="joint_wheel_left" type="continuous">
+    <parent link="base_link"/>
+    <child  link="wheel_left"/>
+    <origin xyz="-0.045 0.0625 0.024" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- ═══════════════════════════════════════
+       CASTER WHEEL  (front passive ball)
+       Radius 0.012 — sits at ground level
+       ═══════════════════════════════════════ -->
+  <link name="caster_wheel">
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <sphere radius="0.012"/>
+      </geometry>
+      <material name="light_grey">
+        <color rgba="0.8 0.8 0.8 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <sphere radius="0.012"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.0000005" ixy="0.0" ixz="0.0"
+               iyy="0.0000005" iyz="0.0"
+               izz="0.0000005"/>
+    </inertial>
+  </link>
+
+  <joint name="joint_caster" type="fixed">
+    <parent link="base_link"/>
+    <child  link="caster_wheel"/>
+    <!--
+      Front of chassis (+X), caster ball centre at z=0.010
+      (sits on ground = radius of caster)
+    -->
+    <origin xyz="0.03 0.0 0.010" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ═══════════════════════════════════════
+       LASER / TOF FRAME
+       frame_id must match "laser" in your scan_msg
+       Mounted front-top of chassis
+       ═══════════════════════════════════════ -->
+  <link name="laser">
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <box size="0.013 0.013 0.013"/>
+      </geometry>
+      <material name="blue">
+        <color rgba="0.0 0.4 0.8 1.0"/>
+      </material>
+    </visual>
+    <inertial>
+      <mass value="0.002"/>
+      <inertia ixx="0.0" ixy="0.0" ixz="0.0"
+               iyy="0.0" iyz="0.0"
+               izz="0.0"/>
+    </inertial>
+  </link>
+
+  <joint name="joint_laser" type="fixed">
+    <parent link="base_link"/>
+    <child  link="laser"/>
+    <!--
+      Front of chassis, at top surface height:
+        z = wheel_radius (0.024) + chassis_height (0.04) + small offset (0.007) = 0.071
+    -->
+    <origin xyz="0.045 0.0 0.071" rpy="0 0 0"/>
+  </joint>
+
+</robot>
